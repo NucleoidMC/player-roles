@@ -19,8 +19,13 @@ import org.jetbrains.annotations.Nullable;
 public class VirtualServerCommandSource extends CommandSourceStack implements RoleOwner {
     private final RoleReader roles;
 
-    public VirtualServerCommandSource(RoleReader roles, CommandSource output, Vec3 pos, Vec2 rot, ServerLevel world, PermissionSet permissions, String simpleName, Component name, MinecraftServer server, @Nullable Entity entity) {
-        super(output, pos, rot, world, permissions, simpleName, name, server, entity);
+    public VirtualServerCommandSource(RoleReader roles, CommandSource output, Vec3 pos, Vec2 rot, ServerLevel world, PermissionSet permissions, MinecraftServer server, @Nullable Entity entity) {
+        super(output, pos, rot, world, permissions, server, entity);
+        this.roles = roles;
+    }
+
+    public VirtualServerCommandSource(RoleReader roles, CommandSource output, Vec3 pos, Vec2 rot, ServerLevel world, PermissionSet permissions, Component name, MinecraftServer server) {
+        super(output, pos, rot, world, permissions, name, server);
         this.roles = roles;
     }
 
