@@ -1,5 +1,5 @@
 plugins {
-  id 'net.fabricmc.fabric-loom' version '1.15.+' apply false
+  id 'net.fabricmc.fabric-loom' version '1.19.+' apply false
   id "maven-publish"
 }
 
@@ -85,8 +85,7 @@ dependencies {
   implementation project(path: ":api")
   include project(path: ":api")
 
-  implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
-  compileOnly "me.lucko:fabric-permissions-api:0.7.0"
+  implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
   implementation include("xyz.nucleoid:more-codecs:0.3.6+26.2")
 

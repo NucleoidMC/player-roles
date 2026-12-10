@@ -20,6 +20,8 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
 import net.fabricmc.fabric.api.permission.v1.PermissionContext;
+import net.fabricmc.fabric.api.permission.v1.PermissionContextOwner;
+import net.fabricmc.fabric.api.permission.v1.PermissionPredicates;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
@@ -34,6 +36,7 @@ import org.slf4j.Logger;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 
 import java.util.UUID;
+import java.util.function.Predicate;
 
 public final class PlayerRoles implements ModInitializer {
     public static final String ID = "player_roles";
@@ -124,6 +127,10 @@ public final class PlayerRoles implements ModInitializer {
         });
     }
 
+    public static <T extends PermissionContextOwner> Predicate<T> require(String path, PermissionLevel level) {
+        return PermissionPredicates.require(identifier(path), level);
+    }
+
     @Override
     public void onInitialize() {
         //MixinEnvironment.getCurrentEnvironment().audit();
@@ -144,8 +151,6 @@ public final class PlayerRoles implements ModInitializer {
         });
 
         PlayerRolesEntitySelectorOptions.register();
-
-        CommandOverride.initialize();
 
         ServerMessageEvents.ALLOW_CHAT_MESSAGE.register((message, sender, params) -> trySendChat(sender));
         ServerMessageEvents.ALLOW_COMMAND_MESSAGE.register((message, source, params) -> trySendChat(source));

@@ -13,6 +13,8 @@ public final class RoleOverrideType<T> {
     private final Identifier id;
     private final Codec<T> codec;
     private RoleChangeListener changeListener;
+    @Nullable
+    private String deprecation;
 
     private RoleOverrideType(Identifier id, Codec<T> codec) {
         this.id = id;
@@ -30,8 +32,19 @@ public final class RoleOverrideType<T> {
         return this;
     }
 
+    public RoleOverrideType<T> markAsDeprecated(String deprecation) {
+        this.deprecation = deprecation;
+        return this;
+    }
+
     public Identifier getId() {
         return this.id;
+    }
+
+
+    @Nullable
+    public String getDeprecationWarning() {
+        return this.deprecation;
     }
 
     public Codec<T> getCodec() {

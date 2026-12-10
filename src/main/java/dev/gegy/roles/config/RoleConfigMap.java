@@ -71,6 +71,16 @@ public final class RoleConfigMap implements Iterable<Pair<String, RoleConfig>> {
             var roles = this.roles;
             var order = this.sortRoles();
 
+            for (String name : order) {
+                var role = roles.get(name);
+                for (var type : role.overrides.typeSet()) {
+                    String deprecated = type.getDeprecationWarning();
+                    if (deprecated != null) {
+                        error.report("Role '" + name + "' contains deprecated '" + type.getId() + "' override! " + deprecated);
+                    }
+                }
+            }
+
             roles = this.resolveIncludes(roles, order, error);
 
             return new RoleConfigMap(roles, order);

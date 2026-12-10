@@ -1,6 +1,7 @@
 package dev.gegy.roles.api;
 
 import net.fabricmc.fabric.api.permission.v1.PermissionContext;
+import net.fabricmc.fabric.api.permission.v1.PermissionContextOwner;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -39,4 +40,9 @@ public interface RoleLookup {
 
     @NotNull
     RoleReader byPermissionContext(PermissionContext context);
+
+    @NotNull
+    default RoleReader byPermissionContext(PermissionContextOwner context) {
+        return byPermissionContext(context.getPermissionContext());
+    }
 }

@@ -19,7 +19,7 @@ public class ServerCommandSourceMixin {
                     target = "Lnet/minecraft/server/players/PlayerList;isOp(Lnet/minecraft/server/players/NameAndId;)Z"
             )
     )
-    private boolean shouldReceiveCommandFeedback(PlayerList playerManager, NameAndId profile, Operation<Boolean> original) {
+    private static boolean shouldReceiveCommandFeedback(PlayerList playerManager, NameAndId profile, Operation<Boolean> original) {
         if (original.call(playerManager, profile)) {
             return true;
         }

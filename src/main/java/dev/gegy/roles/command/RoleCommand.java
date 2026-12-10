@@ -2,11 +2,11 @@ package dev.gegy.roles.command;
 
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
+import dev.gegy.roles.PlayerRoles;
 import dev.gegy.roles.SimpleRole;
 import dev.gegy.roles.api.PlayerRolesApi;
 import dev.gegy.roles.api.Role;
@@ -14,16 +14,20 @@ import dev.gegy.roles.config.PlayerRolesConfig;
 import dev.gegy.roles.override.command.CommandOverride;
 import dev.gegy.roles.store.PlayerRoleManager;
 import dev.gegy.roles.store.PlayerRoleSet;
+import net.fabricmc.fabric.api.permission.v1.PermissionContext;
+import net.fabricmc.fabric.api.permission.v1.PermissionContextOwner;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.GameProfileArgument;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.server.players.NameAndId;
 import org.jetbrains.annotations.Nullable;
 
@@ -50,24 +54,24 @@ public final class RoleCommand {
     // @formatter:off
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(literal("role")
-                .requires(Commands.hasPermission(Commands.LEVEL_OWNERS))
+                .requires(PlayerRoles.require("command", PermissionLevel.OWNERS))
                 .then(literal("assign")
                     .then(argument("targets", GameProfileArgument.gameProfile())
-                    .then(argument("role", StringArgumentType.word()).suggests(roleSuggestions())
+                    .then(argument("role", StringArgument.word()).suggests(roleSuggestions())
                     .executes(ctx -> {
                         var source = ctx.getSource();
                         var targets = GameProfileArgument.getGameProfiles(ctx, "targets");
-                        var roleName = StringArgumentType.getString(ctx, "role");
+                        var roleName = StringArgument.getString(ctx, "role");
                         return updateRoles(source, targets, roleName, PlayerRoleSet::add, "'%s' assigned to %s players");
                     })
                 )))
                 .then(literal("remove")
                     .then(argument("targets", GameProfileArgument.gameProfile())
-                    .then(argument("role", StringArgumentType.word()).suggests(roleSuggestions())
+                    .then(argument("role", StringArgument.word()).suggests(roleSuggestions())
                     .executes(ctx -> {
                         var source = ctx.getSource();
                         var targets = GameProfileArgument.getGameProfiles(ctx, "targets");
-                        var roleName = StringArgumentType.getString(ctx, "role");
+                        var roleName = StringArgument.getString(ctx, "role");
                         return updateRoles(source, targets, roleName, PlayerRoleSet::remove, "'%s' removed from %s players");
                     })
                 )))
@@ -161,30 +165,30 @@ public final class RoleCommand {
     }
 
     private static SuggestionProvider<CommandSourceStack> roleSuggestions() {
-        return (ctx, builder) -> {
+        return SuggestionProviders.serverOnly((server, ctx, builder) -> {
             var source = ctx.getSource();
 
             boolean admin = hasAdminPower(source);
             var highestRole = getHighestRole(source);
             Comparator<Role> comparator = Comparator.nullsLast(Comparator.naturalOrder());
 
-            return SharedSuggestionProvider.suggest(
+            return SuggestionContext.suggest(
                     PlayerRolesConfig.get().stream()
                             .filter(role -> admin || comparator.compare(role, highestRole) > 0)
                             .map(Role::getId),
                     builder
             );
-        };
+        });
     }
 
     @Nullable
-    private static Role getHighestRole(CommandSourceStack source) {
-        return PlayerRolesApi.lookup().bySource(source).stream()
+    private static Role getHighestRole(PermissionContextOwner source) {
+        return PlayerRolesApi.lookup().byPermissionContext(source.getPermissionContext()).stream()
                 .min(Comparator.naturalOrder())
                 .orElse(null);
     }
 
-    private static boolean hasAdminPower(CommandSourceStack source) {
-        return source.getEntity() == null || CommandOverride.doesBypassPermissions(source);
+    private static boolean hasAdminPower(PermissionContextOwner source) {
+        return source.getPermissionContext().type() == PermissionContext.Type.SYSTEM || CommandOverride.doesBypassPermissions(source.getPermissionContext());
     }
 }

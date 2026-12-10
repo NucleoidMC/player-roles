@@ -6,8 +6,9 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.tree.CommandNode;
 import com.mojang.brigadier.tree.RootCommandNode;
 import dev.gegy.roles.PlayerRoles;
+import dev.gegy.roles.mixin.command.CommandBoxAccessor;
+import dev.gegy.roles.mixin.command.CommandNodeAccessor;
 
-import java.lang.reflect.Field;
 import java.util.Arrays;
 import java.util.function.BiConsumer;
 import java.util.function.Predicate;
@@ -16,17 +17,13 @@ public final class CommandRequirementHooks<S> {
     private static final int MAX_CHAIN_LENGTH = 16;
 
     private final RequirementOverride<S> override;
-    private final Field requirementField;
 
-    private CommandRequirementHooks(RequirementOverride<S> override, Field requirementField) {
+    private CommandRequirementHooks(RequirementOverride<S> override) {
         this.override = override;
-        this.requirementField = requirementField;
     }
 
     public static <S> CommandRequirementHooks<S> tryCreate(RequirementOverride<S> override) throws ReflectiveOperationException {
-        var requirementField = CommandNode.class.getDeclaredField("requirement");
-        requirementField.setAccessible(true);
-        return new CommandRequirementHooks<>(override, requirementField);
+        return new CommandRequirementHooks<>(override);
     }
 
     @SuppressWarnings("unchecked")
@@ -42,9 +39,8 @@ public final class CommandRequirementHooks<S> {
 
         for (var node : overrides.keySet()) {
             var requirements = overrides.get(node);
-
             var requirement = this.anyRequirement(requirements.toArray(new Predicate[0]));
-            this.requirementField.set(node, requirement);
+            ((CommandNodeAccessor<?>) node).playerRoles$setRequirement(requirement);
         }
     }
 
@@ -129,36 +125,46 @@ public final class CommandRequirementHooks<S> {
 
     private Predicate<S> anyRequirement(Predicate<S>[] requirements) {
         if (requirements.length == 0) {
-            return s -> false;
+            return new FlexiblePermissionProviderCheck<>(_ -> false);
         } else if (requirements.length == 1) {
-            return requirements[0];
+            try {
+                CommandBoxAccessor.callConvertNodePermissionCheck(requirements[0]);
+                return requirements[0];
+            } catch (Throwable _) {
+                return new FlexiblePermissionProviderCheck<>(requirements[0]);
+            }
         }
 
-        return s -> {
+        return new FlexiblePermissionProviderCheck<>(s -> {
             for (var requirement : requirements) {
                 if (requirement.test(s)) {
                     return true;
                 }
             }
             return false;
-        };
+        });
     }
 
     private Predicate<S> allRequirements(Predicate<S>[] requirements) {
         if (requirements.length == 0) {
-            return s -> true;
+            return new FlexiblePermissionProviderCheck<>(_ -> true);
         } else if (requirements.length == 1) {
-            return requirements[0];
+            try {
+                CommandBoxAccessor.callConvertNodePermissionCheck(requirements[0]);
+                return requirements[0];
+            } catch (Throwable _) {
+                return new FlexiblePermissionProviderCheck<>(requirements[0]);
+            }
         }
 
-        return s -> {
+        return new FlexiblePermissionProviderCheck<>(s -> {
             for (var requirement : requirements) {
                 if (!requirement.test(s)) {
                     return false;
                 }
             }
             return true;
-        };
+        });
     }
 
     public interface RequirementOverride<S> {

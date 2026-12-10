@@ -5,8 +5,10 @@ import com.mojang.serialization.Codec;
 import dev.gegy.roles.PlayerRoles;
 import dev.gegy.roles.api.PlayerRolesApi;
 import dev.gegy.roles.api.override.RoleOverrideResult;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.permission.v1.PermissionContext;
+import net.fabricmc.fabric.api.permission.v1.PermissionContextOwner;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.server.permissions.Permissions;
 
 public record CommandOverride(CommandOverrideRules rules) {
@@ -17,35 +19,22 @@ public record CommandOverride(CommandOverrideRules rules) {
 
     private static boolean registered;
 
-    public static void initialize() {
-        // cursed solution to make sure we run our handler after everything else
-        // worldedit registers commands in the server started listener, so we need to override that
-        ServerLifecycleEvents.SERVER_STARTING.register(s -> {
-            if (registered) {
-                return;
-            }
-            registered = true;
-
-            ServerLifecycleEvents.SERVER_STARTED.register(server -> {
-                hookCommands(server.getCommands().getDispatcher());
-            });
-        });
-
-        ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resources, success) -> {
-            hookCommands(server.getCommands().getDispatcher());
-        });
-    }
-
-    private static void hookCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
+    public static <T> void hookCommands(CommandDispatcher<T> dispatcher) {
         try {
-            var hooks = CommandRequirementHooks.<CommandSourceStack>tryCreate((nodes, parent) -> {
+            var hooks = CommandRequirementHooks.<T>tryCreate((nodes, parent) -> {
                 var command = MatchableCommand.compile(nodes);
 
-                return source -> switch (canUseCommand(source, command)) {
-                    case ALLOW -> true;
-                    case DENY -> false;
-                    case HIDDEN -> !CommandTestContext.isSuggesting();
-                    default -> parent.test(source);
+                return source -> {
+                    if (source instanceof PermissionContextOwner owner) {
+                        return switch (canUseCommand(owner, command)) {
+                            case ALLOW -> true;
+                            case DENY -> false;
+                            case HIDDEN -> !CommandTestContext.isSuggesting();
+                            default -> parent.test(source);
+                        };
+                    }
+
+                    return parent.test(source);
                 };
             });
 
@@ -55,17 +44,17 @@ public record CommandOverride(CommandOverrideRules rules) {
         }
     }
 
-    private static RoleOverrideResult canUseCommand(CommandSourceStack source, MatchableCommand command) {
-        if (doesBypassPermissions(source)) {
+    private static RoleOverrideResult canUseCommand(PermissionContextOwner source, MatchableCommand command) {
+        if (doesBypassPermissions(source.getPermissionContext())) {
             return RoleOverrideResult.PASS;
         }
 
-        var roles = PlayerRolesApi.lookup().bySource(source);
+        var roles = PlayerRolesApi.lookup().byPermissionContext(source);
         return roles.overrides().test(PlayerRoles.COMMANDS, m -> m.test(command));
     }
 
-    public static boolean doesBypassPermissions(CommandSourceStack source) {
-        return source.permissions().hasPermission(Permissions.COMMANDS_OWNER);
+    public static boolean doesBypassPermissions(PermissionContext source) {
+        return source.permissionLevel() == PermissionLevel.OWNERS;
     }
 
     public RoleOverrideResult test(MatchableCommand command) {

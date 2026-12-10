@@ -4,16 +4,13 @@ import com.mojang.serialization.Codec;
 import dev.gegy.roles.PlayerRoles;
 import dev.gegy.roles.api.PlayerRolesApi;
 import dev.gegy.roles.api.override.RoleOverrideType;
-import me.lucko.fabric.api.permissions.v0.PermissionCheckEvent;
 import net.fabricmc.fabric.api.permission.v1.PermissionContext;
 import net.fabricmc.fabric.api.permission.v1.PermissionEvents;
 import net.fabricmc.fabric.api.permission.v1.PermissionNode;
-import net.fabricmc.fabric.api.util.TriState;
-import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.commands.CommandSourceStack;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
+@Deprecated
 public record LegacyPermissionKeyOverride(LegacyPermissionKeyRules rules) {
     public static final Codec<LegacyPermissionKeyOverride> CODEC = LegacyPermissionKeyRules.CODEC.xmap(LegacyPermissionKeyOverride::new, override -> override.rules);
 
@@ -22,11 +19,7 @@ public record LegacyPermissionKeyOverride(LegacyPermissionKeyRules rules) {
                 .withChangeListener(player -> {
                     var server = player.level().getServer();
                     server.getCommands().sendCommands(player);
-                });
-
-        if (FabricLoader.getInstance().isModLoaded("fabric-permissions-api-v0")) {
-            registerLegacyPermissionsApiCompatibility(override);
-        }
+                }).markAsDeprecated("Please migrate to the 'permissions' instead!");
 
         registerFabricPermissionApiCompatibility(override);
     }
@@ -48,22 +41,6 @@ public record LegacyPermissionKeyOverride(LegacyPermissionKeyRules rules) {
                     default -> null;
                 });
             }
-        });
-    }
-
-    private static void registerLegacyPermissionsApiCompatibility(RoleOverrideType<LegacyPermissionKeyOverride> override) {
-        PermissionCheckEvent.EVENT.register((source, permission) -> {
-            if (source instanceof CommandSourceStack serverSource) {
-                var roles = PlayerRolesApi.lookup().bySource(serverSource);
-                var result = roles.overrides().test(override, permissions -> permissions.rules.test(permission));
-                return switch (result) {
-                    case ALLOW -> TriState.TRUE;
-                    case DENY -> TriState.FALSE;
-                    default -> TriState.DEFAULT;
-                };
-            }
-
-            return TriState.DEFAULT;
         });
     }
 }
