@@ -21,27 +21,30 @@ public record CommandOverride(CommandOverrideRules rules) {
 
     public static <T> void hookCommands(CommandDispatcher<T> dispatcher) {
         try {
-            var hooks = CommandRequirementHooks.<T>tryCreate((nodes, parent) -> {
-                var command = MatchableCommand.compile(nodes);
-
-                return source -> {
-                    if (source instanceof PermissionContextOwner owner) {
-                        return switch (canUseCommand(owner, command)) {
-                            case ALLOW -> true;
-                            case DENY -> false;
-                            case HIDDEN -> !CommandTestContext.isSuggesting();
-                            default -> parent.test(source);
-                        };
-                    }
-
-                    return parent.test(source);
-                };
-            });
-
+            var hooks = CommandRequirementHooks.<T>tryCreate(createOverride());
             hooks.applyTo(dispatcher);
         } catch (ReflectiveOperationException e) {
             PlayerRoles.LOGGER.error("Failed to reflect into command requirements!", e);
         }
+    }
+
+    static <T> CommandRequirementHooks.RequirementOverride<T> createOverride() {
+        return (nodes, parent) -> {
+            var command = MatchableCommand.compile(nodes);
+
+            return new FlexiblePermissionProviderCheck<>(source -> {
+                if (source instanceof PermissionContextOwner owner) {
+                    return switch (canUseCommand(owner, command)) {
+                        case ALLOW -> true;
+                        case DENY -> false;
+                        case HIDDEN -> !CommandTestContext.isSuggesting();
+                        default -> parent.test(source);
+                    };
+                }
+
+                return parent.test(source);
+            });
+        };
     }
 
     private static RoleOverrideResult canUseCommand(PermissionContextOwner source, MatchableCommand command) {
